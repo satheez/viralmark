@@ -25,9 +25,11 @@ final class Engines {
             words = WordTrie(lowercasesKeys: language == .english)
         }
         let pairs = try? WordData.loadPairs(from: folder.appendingPathComponent("pairs.tsv"), language: language)
+        // Two-word context ("I want" -> to): the same format, with "first second" as the key.
+        let triples = try? WordData.loadPairs(from: folder.appendingPathComponent("triples.tsv"), language: language)
         let personal = PersonalWords.load(from: ViralmarkPaths.personalWords(language),
                                           lowercasesKeys: language == .english)
-        let p = Predictor(language: language, words: words, pairs: pairs, personal: personal)
+        let p = Predictor(language: language, words: words, pairs: pairs, triples: triples, personal: personal)
         apply(settings, to: p)
         predictors[language] = p
         return p

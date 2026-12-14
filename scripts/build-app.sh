@@ -56,7 +56,7 @@ cp Resources/AppIcon.icns Resources/MenuIcon.tiff Resources/MenuIconEnglish.tiff
    "$IM/Contents/Resources/"
 for lang in en ta; do
     mkdir -p "$IM/Contents/Resources/Data/$lang"
-    for f in words.tsv pairs.tsv; do
+    for f in words.tsv pairs.tsv triples.tsv; do
         if [ -f "Resources/Data/$lang/$f" ]; then cp "Resources/Data/$lang/$f" "$IM/Contents/Resources/Data/$lang/"; fi
     done
 done

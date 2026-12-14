@@ -96,6 +96,30 @@ final class TamilPredictorTests: XCTestCase {
         XCTAssertEqual(p.commitText(for: "sathees", after: nil), name)
     }
 
+    func testTwoWordsBeatOneWord() {
+        let p = TestData.predictor(.english,
+                                   pairs: "want\tyou\t900\nwant\tto\t800\n",
+                                   triples: "i want\tto\t500\ni want\tyou\t20\n")
+        XCTAssertEqual(p.predictions(after: "want", limit: 1).first?.text, "you")
+        XCTAssertEqual(p.predictions(after: "want", earlier: "I", limit: 1).first?.text, "to")
+    }
+
+    func testSentenceStart() {
+        let p = TestData.predictor(.english, pairs: "<s>\tI\t900\n<s>\tthe\t500\n")
+        XCTAssertEqual(p.predictions(after: nil, limit: 2).map(\.text), ["I", "The"])
+    }
+
+    func testLearnsTwoWordContextAndSentenceStarts() {
+        let p = TestData.predictor(.english, pairs: "you\tare\t900\nyou\tcan\t500\n")
+        p.learn("see", after: nil, startsSentence: true)
+        p.learn("you", after: "see")
+        p.learn("tomorrow", after: "you", earlier: "see")
+        p.learn("tomorrow", after: "you", earlier: "see")
+        XCTAssertEqual(p.predictions(after: "you", earlier: "see", limit: 1).first?.text, "tomorrow")
+        XCTAssertTrue(p.predictions(after: "you", earlier: "thank", limit: 3).map(\.text).contains("are"))
+        XCTAssertEqual(p.predictions(after: nil, limit: 1).first?.text, "See")
+    }
+
     func testTamilNextWord() {
         let p = TestData.predictor(.tamil, pairs: "நான்\tநன்றாக\t40\n")
         XCTAssertEqual(p.predictions(after: "நான்", limit: 1).first?.text, "நன்றாக")

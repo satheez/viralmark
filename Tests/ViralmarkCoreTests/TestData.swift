@@ -15,8 +15,9 @@ enum TestData {
         try! WordData.loadWords(from: dataURL(language, "words.tsv"), language: language)
     }
 
-    static func predictor(_ language: Language, pairs: String? = nil) -> Predictor {
+    static func predictor(_ language: Language, pairs: String? = nil, triples: String? = nil) -> Predictor {
         let table = pairs.map { WordData.parsePairs($0, language: language) }
-        return Predictor(language: language, words: freshWords(language), pairs: table)
+        let table2 = triples.map { WordData.parsePairs($0, language: language) }
+        return Predictor(language: language, words: freshWords(language), pairs: table, triples: table2)
     }
 }

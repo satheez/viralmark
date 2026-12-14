@@ -49,8 +49,13 @@ enum Installer {
         s.isInstalled = FileManager.default.fileExists(atPath: installed.path)
         s.installedVersion = s.isInstalled ? version(of: installed) : nil
         s.bundledVersion = bundledInputMethod.flatMap(version(of:))
+        // macOS 26 can report a mode as on after TISEnableInputSource when it never reached the
+        // keyboard menu. The keyboard menu's own list is the truth, so read that when it exists.
+        let menu = enabledModeIDs()
         for language in Language.allCases {
-            if let source = source(for: language), isEnabled(source) {
+            if let menu {
+                if menu.contains(ViralmarkPaths.modeID(language)) { s.enabled.insert(language) }
+            } else if let source = source(for: language), isEnabled(source) {
                 s.enabled.insert(language)
             }
         }
@@ -101,6 +106,21 @@ enum Installer {
     static func setEnabled(_ language: Language, _ on: Bool) {
         guard let source = source(for: language) else { return }
         if on { TISEnableInputSource(source) } else { TISDisableInputSource(source) }
+    }
+
+    /// The input modes in the keyboard menu, from the list System Settings keeps
+    /// (com.apple.HIToolbox AppleEnabledInputSources), or nil if it can't be read.
+    static func enabledModeIDs() -> Set<String>? {
+        let domain = "com.apple.HIToolbox" as CFString
+        CFPreferencesAppSynchronize(domain)
+        guard let list = CFPreferencesCopyAppValue("AppleEnabledInputSources" as CFString, domain) as? [[String: Any]] else {
+            return nil
+        }
+        var ids = Set<String>()
+        for item in list {
+            if let mode = item["Input Mode"] as? String { ids.insert(mode) }
+        }
+        return ids
     }
 
     static func select(_ language: Language) {

@@ -15,9 +15,9 @@ struct TryView: View {
                 HStack(spacing: 10) {
                     ForEach(Language.allCases, id: \.self) { language in
                         Button("Switch to \(language == .english ? "English" : "Tamil")") {
-                            Installer.select(language)
+                            model.switchTo(language)
                         }
-                        .disabled(!model.status.enabled.contains(language))
+                        .disabled(!model.status.isInstalled)
                     }
                     Spacer()
                     Button("Clear") { text = "" }.disabled(text.isEmpty)

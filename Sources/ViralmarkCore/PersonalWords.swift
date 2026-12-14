@@ -33,6 +33,14 @@ public final class PersonalWords: Codable {
         trimIfNeeded()
     }
 
+    /// Records `word` after a longer context: two words ("see you") or the start of a sentence.
+    /// The word itself is counted by `learn(_:after:)`.
+    public func learnFollowing(_ word: String, context: String) {
+        guard Self.isLearnable(word), !context.isEmpty else { return }
+        pairs[key(context), default: [:]][word, default: 0] &+= 1
+        trimIfNeeded()
+    }
+
     /// Stops suggesting a word, and forgets what was learned about it.
     public func forget(_ word: String) {
         let k = key(word)
