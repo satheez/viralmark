@@ -26,7 +26,8 @@ Viralmark is a Mac input method, the same kind of component that powers Chinese 
 - **English and Tamil in one app.** Two entries in the keyboard menu, Viralmark English and Viralmark தமிழ். Switch with the menu or Control-Space.
 - **Easy Tamil typing.** Type Tamil in English letters. You don't need to know which ந ன ண or ல ள ழ a word uses: `vanakkam` → வணக்கம், `tamil` → தமிழ், `aval` → அவள். Viralmark tries every spelling the letters could mean and picks the real word.
 - **Suggestions your way.** A small bar under the text, like a phone keyboard, or the rest of the word in grey right where you type. Choose in Settings.
-- **Autocorrect that stays out of your way.** `teh` → the, `dont` → don't, `vanakam` → வணக்கம். Real words, names and short forms like "pls" are left alone, and Backspace right after a fix puts back what you typed.
+- **Next-word prediction.** After each word, the words that usually come next: `thank` → you, `I want` → to, and how sentences usually begin after a full stop. It looks at the last two words and learns the phrases you use.
+- **Autocorrect that stays out of your way.** `teh` → the, `dont` → don't, `vanakam` → வணக்கம். Real words, names and short forms like "pls" are left alone, and Control-Z (or Backspace) right after a fix puts back what you typed.
 - **Learns your words.** Names and words you use come up in suggestions and are never "corrected". The learning stays on your Mac, and you can clear it at any time.
 - **Private.** Everything happens on your Mac. Viralmark makes no network connections, and macOS never sends password fields to input methods.
 
@@ -47,8 +48,10 @@ If the Viralmark entries don't appear in the keyboard menu, log out and back in 
 | --- | --- |
 | Space | Types the highlighted suggestion (with autocorrect) and a space |
 | Tab | Takes the highlighted suggestion, or the grey word in the inline style |
+| ← → ↑ ↓ | While typing a word, moves the highlight to another suggestion (Space or Tab then takes it) |
 | Control-1 to Control-5 | Takes that suggestion from the bar |
 | Esc | Hides suggestions and keeps exactly what you typed |
+| Control-Z | Right after an autocorrect, puts back what you typed (keeping the space). While typing a word, keeps it as typed |
 | Backspace | Right after an autocorrect, puts back what you typed |
 
 ## Tamil letters

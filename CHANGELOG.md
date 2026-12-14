@@ -2,6 +2,16 @@
 
 All notable changes to Viralmark. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- Arrow keys move through the suggestions while you type a word; Space or Tab takes the highlighted one.
+- Control-Z right after an autocorrect puts back what you typed, keeping the space. While typing a word, it keeps the word as typed.
+- Better next-word prediction: the last two words count ("I want" → to), sentences get suggested first words after a full stop, the phrases you type are learned, and English leans on everyday speech (subtitles) more than on encyclopedia text.
+- Tamil: the input method now reads which Viralmark language is chosen in the keyboard menu at the start of each word, instead of relying only on macOS telling it.
+- The Set Up page shows whether each language is really in the keyboard menu (macOS 26 can say a language is on when it isn't), and explains how to add it if macOS doesn't.
+- The Try It page no longer goes blank, and its language buttons add the language first if needed.
+- The suggestion bar finds the cursor in apps that draw their own text, such as Zed.
+
 ## 0.1.0 – 2026-12-14
 
 The first version.

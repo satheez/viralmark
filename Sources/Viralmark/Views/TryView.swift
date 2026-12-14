@@ -28,7 +28,9 @@ struct TryView: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.15)))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Things to try").font(.headline)
-                    Text("English: type “teh ” or “dont ” and watch them fixed; type “Thank ” and see the next word.")
+                    Text("English: type “teh ” or “dont ” and watch them fixed, then press Control-Z to put it back. "
+                         + "Type “I want ” and see the next word; type “. ” and see how sentences begin.")
+                    Text("While typing a word, use the arrow keys to pick another suggestion.")
                     Text("Tamil: type “vanakkam ”, “nandri ” or “amma ”; the right Tamil letters are picked for you.")
                 }
                 .font(.callout)
