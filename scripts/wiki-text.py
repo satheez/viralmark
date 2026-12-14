@@ -18,6 +18,9 @@ TABLE = re.compile(r"\{\|.*?\|\}", re.S)
 REF = re.compile(r"<ref[^>]*/>|<ref[^>]*>.*?</ref>", re.S)
 TAG = re.compile(r"<[^>]+>")
 FILE_LINK = re.compile(r"\[\[(?:File|Image|படிமம்|கோப்பு):[^\]]*\]\]", re.I)
+# Category tags ([[Category:Living people]]) would otherwise become lines of text that teach
+# "Category" as the most common first word.
+CATEGORY = re.compile(r"\[\[(?:Category|பகுப்பு):[^\]]*\]\]", re.I)
 LINK = re.compile(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]")
 EXTERNAL = re.compile(r"\[https?://[^\s\]]+\s*([^\]]*)\]")
 QUOTES = re.compile(r"'{2,}")
@@ -29,6 +32,7 @@ def clean(text):
     text = TABLE.sub("", text)
     text = REF.sub("", text)
     text = FILE_LINK.sub("", text)
+    text = CATEGORY.sub("", text)
     text = LINK.sub(r"\1", text)
     text = EXTERNAL.sub(r"\1", text)
     text = TAG.sub("", text)

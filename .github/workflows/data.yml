@@ -37,7 +37,7 @@ jobs:
       - name: Tamil pairs
         # Subtitles are how people talk, so they count three times as much as encyclopedia text.
         run: |
-          python3 scripts/build-pairs.py --lang ta --out-dir out/ta --max-pair-contexts 80000 \
+          python3 scripts/build-pairs.py --lang ta --out-dir out/ta --per-word 6 --max-pair-contexts 80000 \
             --source corpus/ta-wiki.txt:1 --source corpus/ta-subs.txt:3
 
       - name: English text (Simple English Wikipedia + subtitles)
@@ -58,23 +58,35 @@ jobs:
         run: |
           wc -l out/*/*.tsv
           ls -la out/*/
-          for w in thank how '<s>'; do echo "After $w:"; grep -P "^$w\t" out/en/pairs.tsv | head -6; done
+          for w in thank how; do echo "After $w:"; grep -P "^$w\t" out/en/pairs.tsv | head -6; done
           echo "After 'I want':"; grep -P '^I want\t' out/en/triples.tsv | head -5
-          echo "After நான்:"; grep -P '^நான்\t' out/ta/pairs.tsv | head -5
-          echo "Tamil sentence starts:"; grep -P '^<s>\t' out/ta/pairs.tsv | head -8
+          python3 - <<'PY'
+          for path, keys in [("out/ta/pairs.tsv", ["நான்", "<s>", "நன்றி"]), ("out/en/pairs.tsv", ["<s>"])]:
+              rows = [l.rstrip("\n").split("\t") for l in open(path, encoding="utf-8")]
+              for k in keys:
+                  print(path, k, [(r[1], r[2]) for r in rows if r[0] == k][:8])
+          PY
 
       - uses: actions/upload-artifact@v4
         with:
           name: next-word-pairs
           path: out/
 
-      - name: Push to the next-word-data branch
+      - name: Push the data
+        # From main, the data goes to its own branch "next-word-data" to merge by pull request.
+        # From any other branch, it is added to that branch (a new branch made from it would carry
+        # its workflow changes, which this token may not push).
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           cp out/en/*.tsv Resources/Data/en/
           cp out/ta/*.tsv Resources/Data/ta/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b next-word-data
           git add Resources/Data/en/pairs.tsv Resources/Data/en/triples.tsv Resources/Data/ta/pairs.tsv Resources/Data/ta/triples.tsv
           git commit -m "Next-word data from Wikipedia and OpenSubtitles"
-          git push --force origin next-word-data
+          if [ "$BRANCH" = "main" ]; then
+            git push --force origin HEAD:refs/heads/next-word-data
+          else
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
