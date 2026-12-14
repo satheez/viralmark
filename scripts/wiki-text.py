@@ -2,7 +2,9 @@
 """Turn a Wikipedia XML dump (bz2) into plain text lines, roughly.
 
 Good enough for counting which word follows which: templates, tables, links and tags are
-removed, and only article paragraphs are kept. Text goes to stdout.
+removed, and only article paragraphs are kept. Only articles (namespace 0) are read, not
+project, help or discussion pages, whose wording ("thank you, <editor>") is not everyday text.
+Text goes to stdout.
 
   python3 scripts/wiki-text.py tawiki-latest-pages-articles.xml.bz2 > ta-wiki.txt
 """
@@ -41,12 +43,17 @@ def clean(text):
 def main():
     path = sys.argv[1]
     out = sys.stdout
+    namespace = None
     with bz2.open(path, "rb") as f:
         for _, elem in ET.iterparse(f, events=("end",)):
-            if elem.tag.endswith("}text") and elem.text:
+            tag = elem.tag.rsplit("}", 1)[-1]
+            if tag == "ns":
+                namespace = (elem.text or "").strip()
+            elif tag == "text" and elem.text and namespace == "0" and not elem.text.lstrip().lower().startswith("#redirect"):
                 for line in clean(elem.text):
                     out.write(line + "\n")
-            if elem.tag.endswith("}page"):
+            elif tag == "page":
+                namespace = None
                 elem.clear()
 
 
