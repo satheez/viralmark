@@ -53,6 +53,8 @@ public enum TamilPhonetic {
 
     /// Each non-usual choice multiplies a spelling's score by this.
     static let alternativePenalty = 0.15
+    /// A final `a` may also be ா ("amma" is usually அம்மா), but less often than not.
+    static let finalLongAWeight = 0.4
 
     enum Token: Equatable {
         case vowel(String)
@@ -104,8 +106,16 @@ public enum TamilPhonetic {
         return options
     }
 
-    /// One step of a spelling: the Tamil text and how many unusual choices it took.
-    struct Piece { let text: String; let alternatives: Int }
+    /// One step of a spelling: the Tamil text and how likely this way of writing it is
+    /// (1 for the usual letter, less for other choices).
+    struct Piece {
+        let text: String
+        let weight: Double
+        init(text: String, alternatives: Int, extra: Double = 1) {
+            self.text = text
+            self.weight = pow(TamilPhonetic.alternativePenalty, Double(alternatives)) * extra
+        }
+    }
 
     /// For each sound, every way to write it. When `stillTyping` is true the last consonant may
     /// also be left without a pulli, so that `vanakk` can match the start of வணக்கம்.
@@ -132,6 +142,9 @@ public enum TamilPhonetic {
                     if case .vowel(let v)? = next {
                         for (b, vowel) in vowelOptions(v).enumerated() {
                             options.append(Piece(text: choice.text + vowel.sign, alternatives: choice.offset + b))
+                        }
+                        if v == "a" && i + 2 == tokens.count {
+                            options.append(Piece(text: choice.text + "ா", alternatives: choice.offset, extra: finalLongAWeight))
                         }
                     } else {
                         options.append(Piece(text: choice.text + pulli, alternatives: choice.offset))
@@ -171,11 +184,10 @@ public enum TamilPhonetic {
         var completions: [Int: Double] = [:]
         var visited = 0
 
-        func walk(_ i: Int, _ node: Int32, _ alternatives: Int) {
+        func walk(_ i: Int, _ node: Int32, _ weight: Double) {
             visited += 1
             if visited > 20_000 { return } // safety net for very long, odd input
             if i == all.count {
-                let weight = pow(alternativePenalty, Double(alternatives))
                 if let w = trie.word(at: node) {
                     exact[w] = max(exact[w] ?? 0, Double(trie.counts[w]) * weight)
                 }
@@ -186,10 +198,10 @@ public enum TamilPhonetic {
             }
             for piece in all[i] {
                 guard let next = trie.node(for: piece.text, from: node) else { continue }
-                walk(i + 1, next, alternatives + piece.alternatives)
+                walk(i + 1, next, weight * piece.weight)
             }
         }
-        walk(0, 0, 0)
+        walk(0, 0, 1)
 
         let exactSorted = exact.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
             .map { Match(index: $0.key, score: $0.value, isExact: true) }

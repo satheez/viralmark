@@ -8,7 +8,7 @@ final class EnglishPredictorTests: XCTestCase {
             "teh": "the", "recieve": "receive", "becuase": "because", "thier": "their",
             "adn": "and", "untill": "until", "definately": "definitely", "seperate": "separate",
             "wich": "which", "waht": "what", "jsut": "just", "helo": "hello", "goign": "going",
-            "dont": "don't", "im": "I'm", "cant": "can't", "youre": "you're", "Teh": "The",
+            "dont": "don't", "im": "I'm", "cant": "can't", "wont": "won't", "youre": "you're", "Teh": "The",
         ]
         for (typed, expected) in cases {
             XCTAssertEqual(p.commitText(for: typed, after: nil), expected, typed)

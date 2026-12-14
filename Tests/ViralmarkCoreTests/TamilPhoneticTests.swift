@@ -42,6 +42,13 @@ final class TamilPhoneticTests: XCTestCase {
         XCTAssertTrue(found.contains("வணக்கம்"), "\(found)")
     }
 
+    func testFinalAIsLongWhenTheWordListSaysSo() {
+        XCTAssertEqual(top("amma"), "அம்மா")
+        XCTAssertEqual(top("appa"), "அப்பா")
+        XCTAssertEqual(top("nalla"), "நல்ல")   // stays short: நல்ல is far more common than நல்லா
+        XCTAssertEqual(top("enna"), "என்ன")
+    }
+
     func testCapitalAtStartOfSentence() {
         XCTAssertEqual(top("Vanakkam"), "வணக்கம்")
         XCTAssertEqual(top("Amma"), "அம்மா")

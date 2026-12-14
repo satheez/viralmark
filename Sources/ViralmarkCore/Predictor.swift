@@ -169,7 +169,10 @@ public final class Predictor {
         var result: [Suggestion] = []
         var first: Suggestion
 
-        if let i = words.index(of: typed), !personal.isBlocked(words.words[i]) {
+        if autocorrectEnabled, let contraction = EnglishTyping.contractions[key] {
+            // Checked first: "cant" and "wont" are dictionary words, but people mean can't, won't.
+            first = Suggestion(EnglishTyping.matchCase(of: typed, contraction), .correction)
+        } else if let i = words.index(of: typed), !personal.isBlocked(words.words[i]) {
             // A real word. Fix only the capital of names and "I" ("london" -> "London").
             let dictionary = words.words[i]
             if typed == typed.lowercased(), EnglishTyping.isCapitalisedName(dictionary) {
