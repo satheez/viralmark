@@ -151,7 +151,7 @@ public final class Predictor {
         }
         return scores.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
             .prefix(limit)
-            .compactMap { item in
+            .compactMap { item -> Suggestion? in
                 guard let stored = spelling[item.key] else { return nil }
                 var word = stored
                 // "i" learned or stored in lower case still shows as "I"; sentence starts get a capital.
