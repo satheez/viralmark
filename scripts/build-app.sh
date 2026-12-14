@@ -45,7 +45,7 @@ set_version() {
 
 # The input method.
 IM="build/ViralmarkInput.app"
-echo "▸ Assembling $IM…"
+echo "▸ Assembling ${IM}…"
 rm -rf "$IM"
 mkdir -p "$IM/Contents/MacOS" "$IM/Contents/Resources/en.lproj"
 cp "$BIN_DIR/ViralmarkInput" "$IM/Contents/MacOS/ViralmarkInput"
@@ -64,7 +64,7 @@ printf 'APPL????' > "$IM/Contents/PkgInfo"
 
 # The app, with the input method inside.
 APP="build/Viralmark.app"
-echo "▸ Assembling $APP…"
+echo "▸ Assembling ${APP}…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Viralmark" "$APP/Contents/MacOS/Viralmark"
