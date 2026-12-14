@@ -1,8 +1,8 @@
 name: Next-word data
 
-# Counts which word usually follows which, from Wikipedia and OpenSubtitles, and uploads
-# pairs.tsv for each language as an artifact. Run it by hand, check the files, and commit them
-# to Resources/Data/<lang>/pairs.tsv.
+# Counts which word usually follows which, from Wikipedia and OpenSubtitles, and pushes
+# Resources/Data/<lang>/pairs.tsv to the branch "next-word-data" (also uploaded as an
+# artifact). Run it by hand, check the files, then merge the branch.
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
         default: "4000000"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   pairs:
@@ -57,3 +57,14 @@ jobs:
         with:
           name: next-word-pairs
           path: pairs-*.tsv
+
+      - name: Push to the next-word-data branch
+        run: |
+          cp pairs-en.tsv Resources/Data/en/pairs.tsv
+          cp pairs-ta.tsv Resources/Data/ta/pairs.tsv
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b next-word-data
+          git add Resources/Data/en/pairs.tsv Resources/Data/ta/pairs.tsv
+          git commit -m "Next-word data from Wikipedia and OpenSubtitles"
+          git push --force origin next-word-data
