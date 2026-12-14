@@ -15,8 +15,15 @@ concurrency:
 
 jobs:
   mac:
-    name: Mac app
-    runs-on: macos-latest
+    # Apple-silicon runners are sometimes not available for a long time, so the same build also
+    # runs on an Intel runner; either one passing shows the code builds and the tests pass.
+    name: Mac app (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
 
