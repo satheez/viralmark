@@ -1,0 +1,5 @@
+/* Names shown in the keyboard menu and in System Settings → Keyboard → Input Sources. */
+"CFBundleName" = "Viralmark";
+"dev.satheez.inputmethod.Viralmark" = "Viralmark";
+"dev.satheez.inputmethod.Viralmark.English" = "Viralmark English";
+"dev.satheez.inputmethod.Viralmark.Tamil" = "Viralmark தமிழ்";

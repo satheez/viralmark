@@ -1,0 +1,94 @@
+<p align="center">
+  <img src="Resources/AppIcon.png" width="128" height="128" alt="Viralmark icon">
+</p>
+
+<h1 align="center">Viralmark</h1>
+
+<p align="center">
+  Phone-style word suggestions, next-word prediction and autocorrect for every Mac app,<br>
+  in English and Tamil. Type <code>vanakkam</code>, get வணக்கம்.<br>
+  Free, small and private: no account, no tracking, no internet connection needed.
+</p>
+
+<p align="center">
+  <a href="https://github.com/satheez/viralmark/releases/latest"><img src="https://img.shields.io/github/v/release/satheez/viralmark?label=download" alt="Latest release"></a>
+  <a href="https://github.com/satheez/viralmark/actions/workflows/ci.yml"><img src="https://github.com/satheez/viralmark/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-black" alt="macOS 14 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="MIT licence"></a>
+</p>
+
+## Why Viralmark
+
+On a phone, the keyboard suggests the word you're typing, guesses the next one and fixes typos. On a Mac you get little of that, and for Tamil nothing at all: macOS has Tamil keyboard layouts, but no Tamil word suggestions, next-word prediction or autocorrect.
+
+Viralmark is a Mac input method, the same kind of component that powers Chinese and Japanese typing, so it works in every app: Mail, Notes, Messages, Pages, Safari, Slack and the rest.
+
+- **English and Tamil in one app.** Two entries in the keyboard menu, Viralmark English and Viralmark தமிழ். Switch with the menu or Control-Space.
+- **Easy Tamil typing.** Type Tamil in English letters. You don't need to know which ந ன ண or ல ள ழ a word uses: `vanakkam` → வணக்கம், `tamil` → தமிழ், `aval` → அவள். Viralmark tries every spelling the letters could mean and picks the real word.
+- **Suggestions your way.** A small bar under the text, like a phone keyboard, or the rest of the word in grey right where you type. Choose in Settings.
+- **Autocorrect that stays out of your way.** `teh` → the, `dont` → don't, `vanakam` → வணக்கம். Real words, names and short forms like "pls" are left alone, and Backspace right after a fix puts back what you typed.
+- **Learns your words.** Names and words you use come up in suggestions and are never "corrected". The learning stays on your Mac, and you can clear it at any time.
+- **Private.** Everything happens on your Mac. Viralmark makes no network connections, and macOS never sends password fields to input methods.
+
+## Install
+
+Download the latest version from the [Releases page](https://github.com/satheez/viralmark/releases/latest).
+
+1. Unzip it and move **Viralmark** to your Applications folder.
+2. Open it. The first time, macOS may say it can't check the app, because Viralmark isn't signed with a paid Apple developer certificate. Open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+3. On the **Set Up** page, press **Install Viralmark**.
+4. Pick **Viralmark English** or **Viralmark தமிழ்** from the keyboard menu in the menu bar, and start typing.
+
+If the Viralmark entries don't appear in the keyboard menu, log out and back in once.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Space | Types the highlighted suggestion (with autocorrect) and a space |
+| Tab | Takes the highlighted suggestion, or the grey word in the inline style |
+| Control-1 to Control-5 | Takes that suggestion from the bar |
+| Esc | Hides suggestions and keeps exactly what you typed |
+| Backspace | Right after an autocorrect, puts back what you typed |
+
+## Tamil letters
+
+| Type | Get | | Type | Get |
+| --- | --- | --- | --- | --- |
+| a, aa | அ, ஆ | | k, g | க |
+| i, ii / ee | இ, ஈ | | ng, nj | ங, ஞ |
+| u, uu / oo | உ, ஊ | | ch, s | ச |
+| e, E / ee | எ, ஏ | | t, d, T | ட (or த) |
+| ai | ஐ | | th, dh | த |
+| o, O / oo | ஒ, ஓ | | n, N | ந ன ண (picked for you), ண |
+| au | ஔ | | r, R | ர (or ற), ற |
+| | | | l, L, zh | ல ள ழ (picked for you), ள, ழ |
+| tr, ndr | ற்ற, ன்ற | | sh, S, j, h | ஷ, ஸ, ஜ, ஹ |
+
+A consonant with no vowel after it gets a pulli: `tamil` → தமிழ். Letters that are written more than one way are chosen by looking the word up, and you can always pick another spelling from the suggestions.
+
+## How it works
+
+- `Sources/ViralmarkCore`: the logic, with no Mac-specific code: a compact word trie, Tamil phonetic spelling search, autocorrect with weighted typos (neighbouring keys, missed double letters and apostrophes for English; ல/ள/ழ, ந/ன/ண, ர/ற and vowel length for Tamil), next-word prediction and learning. Unit-tested against the real word lists.
+- `Sources/ViralmarkInput`: the input method (InputMethodKit). It holds the word you're typing as marked text, shows suggestions and inserts the chosen word.
+- `Sources/Viralmark`: the app you open, which installs the input method into `~/Library/Input Methods`, turns it on and holds the settings.
+- `Resources/Data`: the word lists (`words.tsv`) and next-word counts (`pairs.tsv`). See [Resources/Data/README.md](Resources/Data/README.md).
+- `prototype/`: the Python prototypes the Swift code was ported from, handy for trying ideas quickly.
+
+## Build
+
+Needs macOS 14 or later and Xcode 16 or later (or the Swift 6 toolchain).
+
+```sh
+swift test                       # unit tests
+./scripts/build-app.sh           # build/Viralmark.app
+./scripts/build-app.sh --install # …copied to /Applications and opened
+```
+
+Then press **Install** (or **Update**) on the Set Up page. After installing a new build, switch away from Viralmark and back in the keyboard menu, so macOS starts the new input method.
+
+The word lists are built by `scripts/prepare-words.py`. Next-word counts come from the **Next-word data** GitHub workflow, which reads Wikipedia and OpenSubtitles.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The word data has its own licences (CC BY-SA 4.0 and others), listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,152 @@
+import AppKit
+import Carbon
+import Foundation
+import ViralmarkCore
+
+/// Installs the Viralmark input method for the current user and turns it on.
+///
+/// The input method (ViralmarkInput.app) ships inside Viralmark.app. Installing copies it to
+/// ~/Library/Input Methods, registers it with macOS, and adds its English and Tamil modes to the
+/// keyboard menu. No administrator password is needed.
+enum Installer {
+    struct Status: Equatable {
+        var isInstalled = false
+        var installedVersion: String?
+        var bundledVersion: String?
+        var enabled: Set<Language> = []
+
+        var needsUpdate: Bool {
+            isInstalled && installedVersion != nil && bundledVersion != nil && installedVersion != bundledVersion
+        }
+    }
+
+    enum Failure: LocalizedError {
+        case missingBundle
+        case notRegistered
+
+        var errorDescription: String? {
+            switch self {
+            case .missingBundle:
+                return "The input method is missing from this copy of Viralmark. Download Viralmark again."
+            case .notRegistered:
+                return "macOS did not pick up the input method yet. Log out and back in, then open Viralmark again."
+            }
+        }
+    }
+
+    static var bundledInputMethod: URL? {
+        let url = Bundle.main.resourceURL?.appendingPathComponent(ViralmarkPaths.inputMethodBundleName)
+        return url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    }
+
+    static func version(of bundle: URL) -> String? {
+        Bundle(url: bundle)?.infoDictionary?["CFBundleShortVersionString"] as? String
+    }
+
+    static func status() -> Status {
+        var s = Status()
+        let installed = ViralmarkPaths.installedInputMethod
+        s.isInstalled = FileManager.default.fileExists(atPath: installed.path)
+        s.installedVersion = s.isInstalled ? version(of: installed) : nil
+        s.bundledVersion = bundledInputMethod.flatMap(version(of:))
+        for language in Language.allCases {
+            if let source = source(for: language), isEnabled(source) {
+                s.enabled.insert(language)
+            }
+        }
+        return s
+    }
+
+    /// Copies the input method into place (replacing an older one), registers it and turns on
+    /// both modes.
+    static func install() throws {
+        guard let bundled = bundledInputMethod else { throw Failure.missingBundle }
+        let fm = FileManager.default
+        try fm.createDirectory(at: ViralmarkPaths.inputMethods, withIntermediateDirectories: true)
+        let target = ViralmarkPaths.installedInputMethod
+        stopRunningInputMethod()
+        if fm.fileExists(atPath: target.path) {
+            try fm.removeItem(at: target)
+        }
+        try fm.copyItem(at: bundled, to: target)
+        // The copy inherits the download's quarantine flag from this app. The user already chose
+        // to open Viralmark, so the input method inside it is cleared too.
+        removeQuarantine(target)
+
+        let status = TISRegisterInputSource(target as CFURL)
+        if status != noErr { NSLog("Viralmark: TISRegisterInputSource returned \(status)") }
+        var found = false
+        for language in Language.allCases {
+            if let source = source(for: language) {
+                TISEnableInputSource(source)
+                found = true
+            }
+        }
+        if !found { throw Failure.notRegistered }
+    }
+
+    /// Turns the modes off, quits the input method and moves it to the Trash. Learned words and
+    /// settings stay, in case the user installs again.
+    static func remove() throws {
+        for language in Language.allCases {
+            if let source = source(for: language) { TISDisableInputSource(source) }
+        }
+        stopRunningInputMethod()
+        let target = ViralmarkPaths.installedInputMethod
+        if FileManager.default.fileExists(atPath: target.path) {
+            try FileManager.default.trashItem(at: target, resultingItemURL: nil)
+        }
+    }
+
+    static func setEnabled(_ language: Language, _ on: Bool) {
+        guard let source = source(for: language) else { return }
+        if on { TISEnableInputSource(source) } else { TISDisableInputSource(source) }
+    }
+
+    static func select(_ language: Language) {
+        guard let source = source(for: language) else { return }
+        TISSelectInputSource(source)
+    }
+
+    /// Opens System Settings → Keyboard, where input sources are managed.
+    static func openKeyboardSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    // MARK: Helpers
+
+    private static func source(for language: Language) -> TISInputSource? {
+        let filter = [kTISPropertyInputSourceID as String: ViralmarkPaths.modeID(language)] as CFDictionary
+        guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] else {
+            return nil
+        }
+        return list.first
+    }
+
+    private static func isEnabled(_ source: TISInputSource) -> Bool {
+        guard let raw = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled) else { return false }
+        let value = Unmanaged<CFBoolean>.fromOpaque(raw).takeUnretainedValue()
+        return CFBooleanGetValue(value)
+    }
+
+    private static func stopRunningInputMethod() {
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: ViralmarkPaths.inputMethodBundleID) {
+            app.terminate()
+            // Give it a moment to save learned words, then insist.
+            let deadline = Date().addingTimeInterval(2)
+            while !app.isTerminated && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+            if !app.isTerminated { app.forceTerminate() }
+        }
+    }
+
+    private static func removeQuarantine(_ url: URL) {
+        let fm = FileManager.default
+        var paths = [url.path]
+        if let e = fm.enumerator(atPath: url.path) {
+            while let item = e.nextObject() as? String { paths.append(url.appendingPathComponent(item).path) }
+        }
+        for path in paths { removexattr(path, "com.apple.quarantine", XATTR_NOFOLLOW) }
+    }
+}

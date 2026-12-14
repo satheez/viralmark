@@ -1,0 +1,59 @@
+name: Next-word data
+
+# Counts which word usually follows which, from Wikipedia and OpenSubtitles, and uploads
+# pairs.tsv for each language as an artifact. Run it by hand, check the files, and commit them
+# to Resources/Data/<lang>/pairs.tsv.
+
+on:
+  workflow_dispatch:
+    inputs:
+      english_lines:
+        description: "Lines of English subtitles to read"
+        default: "4000000"
+
+permissions:
+  contents: read
+
+jobs:
+  pairs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tamil text (Wikipedia + subtitles)
+        run: |
+          mkdir -p corpus
+          curl -fsSL -o tawiki.xml.bz2 https://dumps.wikimedia.org/tawiki/latest/tawiki-latest-pages-articles.xml.bz2
+          python3 scripts/wiki-text.py tawiki.xml.bz2 > corpus/ta.txt
+          curl -fsSL https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ta.txt.gz | gunzip >> corpus/ta.txt || true
+          wc -l corpus/ta.txt
+
+      - name: Tamil pairs
+        run: python3 scripts/build-pairs.py --lang ta --out pairs-ta.tsv corpus/ta.txt
+
+      - name: English text (Simple English Wikipedia + subtitles)
+        env:
+          LINES: ${{ github.event.inputs.english_lines }}
+        run: |
+          curl -fsSL -o simplewiki.xml.bz2 https://dumps.wikimedia.org/simplewiki/latest/simplewiki-latest-pages-articles.xml.bz2
+          python3 scripts/wiki-text.py simplewiki.xml.bz2 > corpus/en.txt
+          (curl -fsSL https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/en.txt.gz | gunzip | head -n "$LINES") >> corpus/en.txt || true
+          wc -l corpus/en.txt
+
+      - name: English pairs
+        run: python3 scripts/build-pairs.py --lang en --out pairs-en.tsv corpus/en.txt
+
+      - name: Summary
+        run: |
+          wc -l pairs-*.tsv
+          echo "Most common after 'thank':"; grep -P '^thank\t' pairs-en.tsv | head -5
+          echo "Most common after நான்:"; grep -P '^நான்\t' pairs-ta.tsv | head -5
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-word-pairs
+          path: pairs-*.tsv

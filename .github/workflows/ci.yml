@@ -1,0 +1,53 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Build
+        env:
+          SIGN_IDENTITY: "-"
+        run: bash scripts/build-app.sh --zip
+
+      - name: Check the app bundle
+        run: |
+          APP=build/Viralmark.app
+          IM="$APP/Contents/Resources/ViralmarkInput.app"
+          test -x "$APP/Contents/MacOS/Viralmark"
+          test -x "$IM/Contents/MacOS/ViralmarkInput"
+          test -s "$IM/Contents/Resources/Data/en/words.tsv"
+          test -s "$IM/Contents/Resources/Data/ta/words.tsv"
+          plutil -lint "$APP/Contents/Info.plist" "$IM/Contents/Info.plist" "$IM/Contents/Resources/en.lproj/InfoPlist.strings"
+          codesign --verify --deep --strict "$APP"
+
+      # Installs the input method the way the app does and asks macOS whether it sees both
+      # modes. Shows that the Info.plist is right; typing itself can't be tested on GitHub's Macs.
+      - name: macOS accepts the input method
+        run: |
+          mkdir -p ~/Library/Input\ Methods
+          ditto build/Viralmark.app/Contents/Resources/ViralmarkInput.app ~/Library/Input\ Methods/ViralmarkInput.app
+          swift scripts/check-input-method.swift ~/Library/Input\ Methods/ViralmarkInput.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viralmark-mac
+          path: dist/*.zip
