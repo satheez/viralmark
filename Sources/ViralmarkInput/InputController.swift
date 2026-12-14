@@ -360,10 +360,37 @@ final class ViralmarkInputController: IMKInputController {
     }
 
     private func showPanel(_ client: IMKTextInput) {
+        SuggestionPanel.shared.show(suggestions, highlighted: highlighted, below: caretRect(client))
+    }
+
+    /// Where the text being typed is on screen, so the bar can sit under it.
+    ///
+    /// Most apps answer `attributes(forCharacterIndex:lineHeightRectangle:)`. Some that draw their
+    /// own text (Zed and other editors) answer it with an empty rectangle and only answer
+    /// `firstRect(forCharacterRange:)`, so that is asked next. If neither gives a position, the bar
+    /// goes by the mouse pointer rather than the corner of the screen.
+    private func caretRect(_ client: IMKTextInput) -> NSRect {
+        func usable(_ r: NSRect) -> Bool { r.origin != .zero || r.height > 0 }
+
         var rect = NSRect.zero
         _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
-        SuggestionPanel.shared.show(suggestions, highlighted: highlighted, below: rect)
+        if usable(rect) { return rect }
+
+        for range in [client.markedRange(), client.selectedRange()] where range.location != NSNotFound {
+            var actual = NSRange(location: NSNotFound, length: 0)
+            let r = client.firstRect(forCharacterRange: range, actualRange: &actual)
+            if usable(r) { return r }
+        }
+
+        let app = client.bundleIdentifier() ?? "an app"
+        if Self.loggedNoCaret.insert(app).inserted {
+            NSLog("Viralmark: \(app) did not say where the cursor is; showing suggestions by the mouse pointer")
+        }
+        let mouse = NSEvent.mouseLocation
+        return NSRect(x: mouse.x, y: mouse.y - 8, width: 1, height: 16)
     }
+
+    private static var loggedNoCaret = Set<String>()
 
     // MARK: Menu in the keyboard menu bar item
 
