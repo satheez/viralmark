@@ -4,6 +4,10 @@ All notable changes to Viralmark. Versions follow [semantic versioning](https://
 
 ## Unreleased
 
+- Viralmark learns from what you pick: the suggestion you chose for some letters (or the letters as typed) comes first the next time you type them. Undoing a change teaches it too.
+- A Dashboard page: words typed per day in English and Tamil, letters saved, suggestions used, autocorrects and how many you kept, your most used words and your learned choices. Only counts are kept, on your Mac.
+- Updating no longer takes Viralmark out of the keyboard menu, so you don't have to add the languages again after each update, and the Set Up page shows the new version straight away.
+
 - The bar shows 4 suggestions, and the last one is always exactly what you typed (in Tamil, the English letters), so you can keep it.
 - Tamil: the text shows the English letters while you type; the Tamil word replaces them when you press Space or Tab, or pick one from the bar. Control-Z right after puts the letters back.
 - Option-1 to Option-5 also pick from the bar (Control-number can be taken by macOS for switching desktops), and each suggestion shows its number.

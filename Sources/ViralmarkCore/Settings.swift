@@ -84,6 +84,9 @@ public enum ViralmarkPaths {
 
     public static var settings: URL { support.appendingPathComponent("settings.json") }
 
+    /// Usage counts for the Dashboard (numbers only).
+    public static var stats: URL { support.appendingPathComponent("stats.json") }
+
     public static func personalWords(_ language: Language) -> URL {
         support.appendingPathComponent("learned-\(language.rawValue).json")
     }

@@ -4,11 +4,12 @@ import Observation
 import ViralmarkCore
 
 enum AppSection: String, CaseIterable, Hashable {
-    case setup, settings, tryIt, about
+    case setup, dashboard, settings, tryIt, about
 
     var title: String {
         switch self {
         case .setup: return "Set Up"
+        case .dashboard: return "Dashboard"
         case .settings: return "Settings"
         case .tryIt: return "Try It"
         case .about: return "About"
@@ -18,6 +19,7 @@ enum AppSection: String, CaseIterable, Hashable {
     var symbol: String {
         switch self {
         case .setup: return "keyboard"
+        case .dashboard: return "chart.bar.xaxis"
         case .settings: return "slider.horizontal.3"
         case .tryIt: return "character.cursor.ibeam"
         case .about: return "info.circle"

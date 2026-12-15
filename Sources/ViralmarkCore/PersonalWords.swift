@@ -9,12 +9,16 @@ public final class PersonalWords: Codable {
     public private(set) var pairs: [String: [String: UInt32]] = [:]
     /// Words the user removed; they are never suggested again unless typed and kept on purpose.
     public private(set) var blocked: Set<String> = []
+    /// What the user picked for what they typed ("teh" -> the, "amma" -> அம்மா, "ok" -> ok),
+    /// counted, so their usual choice comes first next time. Keyed by the letters typed.
+    public private(set) var choices: [String: [String: UInt32]] = [:]
 
     public let lowercasesKeys: Bool
 
     /// Keeps the file small: when there are more entries than this, the rarest are dropped.
     public static let maxWords = 20_000
     public static let maxPairs = 40_000
+    public static let maxChoices = 20_000
 
     public init(lowercasesKeys: Bool) {
         self.lowercasesKeys = lowercasesKeys
@@ -41,6 +45,32 @@ public final class PersonalWords: Codable {
         trimIfNeeded()
     }
 
+    // MARK: Choices
+
+    /// Records that `word` was picked for the letters `typed`. An explicit pick (arrow keys, Tab,
+    /// a number, a click) counts more than just pressing Space.
+    public func recordChoice(_ word: String, for typed: String, weight: UInt32 = 1) {
+        guard !typed.isEmpty, typed.count <= 40, (1...40).contains(word.count) else { return }
+        choices[key(typed), default: [:]][word, default: 0] &+= weight
+        if choices.count > Self.maxChoices {
+            // Drop the letters picked for only once.
+            choices = choices.filter { $0.value.values.reduce(0, &+) > 1 }
+        }
+    }
+
+    /// Forgets that `word` was picked for `typed` (after the user undid it).
+    public func forgetChoice(_ word: String, for typed: String) {
+        let k = key(typed)
+        choices[k]?[word] = nil
+        if choices[k]?.isEmpty == true { choices[k] = nil }
+    }
+
+    /// The word the user usually picks for these letters, if any.
+    public func choice(for typed: String) -> String? {
+        guard let options = choices[key(typed)], !options.isEmpty else { return nil }
+        return options.max { a, b in a.value != b.value ? a.value < b.value : a.key > b.key }?.key
+    }
+
     /// Stops suggesting a word, and forgets what was learned about it.
     public func forget(_ word: String) {
         let k = key(word)
@@ -49,6 +79,10 @@ public final class PersonalWords: Codable {
         for p in pairs.keys {
             pairs[p] = pairs[p]?.filter { key($0.key) != k }
         }
+        for t in choices.keys {
+            choices[t] = choices[t]?.filter { key($0.key) != k }
+        }
+        choices = choices.filter { !$0.value.isEmpty }
         blocked.insert(k)
     }
 
@@ -71,6 +105,31 @@ public final class PersonalWords: Codable {
         words = [:]
         pairs = [:]
         blocked = []
+        choices = [:]
+    }
+
+    // MARK: Coding (files from older versions have no choices)
+
+    private enum CodingKeys: String, CodingKey {
+        case words, pairs, blocked, choices, lowercasesKeys
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        lowercasesKeys = try c.decode(Bool.self, forKey: .lowercasesKeys)
+        words = try c.decodeIfPresent([String: UInt32].self, forKey: .words) ?? [:]
+        pairs = try c.decodeIfPresent([String: [String: UInt32]].self, forKey: .pairs) ?? [:]
+        blocked = try c.decodeIfPresent(Set<String>.self, forKey: .blocked) ?? []
+        choices = try c.decodeIfPresent([String: [String: UInt32]].self, forKey: .choices) ?? [:]
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(lowercasesKeys, forKey: .lowercasesKeys)
+        try c.encode(words, forKey: .words)
+        try c.encode(pairs, forKey: .pairs)
+        try c.encode(blocked, forKey: .blocked)
+        try c.encode(choices, forKey: .choices)
     }
 
     /// Only real words are learned: no numbers, no addresses, nothing very long.

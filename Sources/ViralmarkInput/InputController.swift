@@ -343,12 +343,16 @@ final class ViralmarkInputController: IMKInputController {
         let plain = language == .english ? typed : predictor.composingText(for: typed)
         let space = suffix ?? ""
         insert(word + space, client)
+        let picked = choseWithArrows
+        predictor.recordChoice(word, for: typed, picked: picked)
+        countWord(word, letters: typed, picked: picked)
         if word != typed {
             let caret = client.selectedRange()
             let corrected = word != plain && !keepAsTyped && !choseWithArrows
             lastCorrection = Correction(typed: typed, uncorrected: corrected ? plain : nil, word: word, suffix: space,
                                         caretAfter: caret.location == NSNotFound ? nil : caret.location)
             correctionIsLatest = true
+            if corrected { engines.count { $0.autocorrections += 1 } }
         } else {
             lastCorrection = nil
         }
@@ -373,6 +377,17 @@ final class ViralmarkInputController: IMKInputController {
         let letters = typed
         hidePredictionsMarkedText(client)
         insert(word + " ", client)
+        if letters.isEmpty {
+            // A next-word suggestion.
+            engines.count {
+                $0.predictionsUsed += 1
+                $0.lettersSaved += word.count + 1
+            }
+            countWord(word, letters: "", picked: false)
+        } else {
+            predictor.recordChoice(word, for: letters, picked: true)
+            countWord(word, letters: letters, picked: true)
+        }
         if !letters.isEmpty, word != letters {
             // Control-Z right after puts back the letters that were typed.
             let caret = client.selectedRange()
@@ -423,6 +438,9 @@ final class ViralmarkInputController: IMKInputController {
         let restored = keepSpace ? c.typed : (c.uncorrected ?? c.typed)
         client.insertText(restored + (keepSpace ? c.suffix : ""), replacementRange: range)
         lastCorrection = nil
+        // Next time these letters give what was put back, not the word that was undone.
+        predictor.undoChoice(c.word, for: c.typed, restored: restored)
+        engines.count { $0.undone += 1 }
         // Remember the word so it isn't corrected next time, and use it as the context. (English
         // letters in Tamil mode are not added to the Tamil words.)
         if language == .english || restored != c.typed {
@@ -433,6 +451,20 @@ final class ViralmarkInputController: IMKInputController {
         hideSuggestions()
         if keepSpace, settings.predictNextWord { showPredictions(client) }
         return true
+    }
+
+    /// Adds a finished word to today's counts. The letters saved are the English letters the
+    /// suggestion typed for you (Tamil words are counted, but not their letters).
+    private func countWord(_ word: String, letters: String, picked: Bool) {
+        let english = language == .english
+        engines.count {
+            if english { $0.englishWords += 1 } else { $0.tamilWords += 1 }
+            if picked { $0.picked += 1 }
+            $0.lettersTyped += letters.count
+            if english, !letters.isEmpty, word.lowercased().hasPrefix(letters.lowercased()) {
+                $0.lettersSaved += word.count - letters.count
+            }
+        }
     }
 
     private func learn(_ word: String) {

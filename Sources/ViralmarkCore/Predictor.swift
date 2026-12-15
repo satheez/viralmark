@@ -100,8 +100,32 @@ public final class Predictor {
         case .english: list = englishSuggestions(typed, context, want: limit)
         case .tamil: list = tamilSuggestions(typed, context)
         }
+        // What the user picked for these letters before comes first.
+        if let chosen = personal.choice(for: typed), chosen == typed || !personal.isBlocked(chosen) {
+            var text = chosen
+            if language == .english, typed.first?.isUppercase == true, let f = chosen.first, f.isLowercase {
+                text = f.uppercased() + chosen.dropFirst()
+            }
+            let kind = text == typed ? Suggestion.Kind.typed : (list.first { $0.text == text }?.kind ?? .word)
+            list.removeAll { $0.text == text }
+            list.insert(Suggestion(text, kind), at: 0)
+        }
         var seen = Set<String>()
         return list.filter { seen.insert($0.text).inserted }
+    }
+
+    /// Call when a word is finished: `word` was taken for the letters `typed`. `picked` is true
+    /// for an explicit choice (arrow keys, Tab, a number, a click), which counts more.
+    public func recordChoice(_ word: String, for typed: String, picked: Bool) {
+        guard learningEnabled, !typed.isEmpty else { return }
+        personal.recordChoice(word, for: typed, weight: picked ? 3 : 1)
+    }
+
+    /// Call when the user undid `word` and went back to `restored`.
+    public func undoChoice(_ word: String, for typed: String, restored: String) {
+        guard learningEnabled, !typed.isEmpty else { return }
+        personal.forgetChoice(word, for: typed)
+        personal.recordChoice(restored, for: typed, weight: 3)
     }
 
     /// For the grey inline style: a longer word that the current word is likely the start of,

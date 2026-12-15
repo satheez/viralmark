@@ -21,6 +21,7 @@ struct MainView: View {
                 }
                 switch model.section {
                 case .setup: SetupView()
+                case .dashboard: DashboardView()
                 case .settings: SettingsView()
                 case .tryIt: TryView()
                 case .about: AboutView()

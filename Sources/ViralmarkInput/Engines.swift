@@ -9,6 +9,8 @@ final class Engines {
     private(set) var settings = ViralmarkSettings.load()
     private var predictors: [Language: Predictor] = [:]
     private var pendingSave: [Language: DispatchWorkItem] = [:]
+    private var stats = UsageStats.load()
+    private var pendingStatsSave: DispatchWorkItem?
 
     private var dataFolder: URL {
         (Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")).appendingPathComponent("Data", isDirectory: true)
@@ -53,6 +55,29 @@ final class Engines {
             pendingSave[language]?.cancel()
             save(language)
         }
+        if pendingStatsSave != nil { saveStats() }
+    }
+
+    /// Adds to today's usage counts (saved a few seconds later, with nothing but numbers).
+    func count(_ change: (inout DayStats) -> Void) {
+        if pendingStatsSave == nil {
+            // Pick up a reset done in the app since the last save.
+            stats = UsageStats.load()
+        }
+        stats.update(change)
+        pendingStatsSave?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.saveStats() }
+        pendingStatsSave = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: item)
+    }
+
+    private func saveStats() {
+        pendingStatsSave = nil
+        do {
+            try stats.save()
+        } catch {
+            NSLog("Viralmark: could not save usage counts: \(error)")
+        }
     }
 
     private func save(_ language: Language) {
@@ -80,5 +105,9 @@ final class Engines {
         pendingSave = [:]
         settings = ViralmarkSettings.load()
         predictors = [:]
+        // The app may have reset the counts.
+        pendingStatsSave?.cancel()
+        pendingStatsSave = nil
+        stats = UsageStats.load()
     }
 }
