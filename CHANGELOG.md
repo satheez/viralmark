@@ -4,6 +4,11 @@ All notable changes to Viralmark. Versions follow [semantic versioning](https://
 
 ## Unreleased
 
+- The bar shows 4 suggestions, and the last one is always exactly what you typed (in Tamil, the English letters), so you can keep it.
+- Tamil: the text shows the English letters while you type; the Tamil word replaces them when you press Space or Tab, or pick one from the bar. Control-Z right after puts the letters back.
+- Option-1 to Option-5 also pick from the bar (Control-number can be taken by macOS for switching desktops), and each suggestion shows its number.
+- English: when few words start with what you typed, the bar fills up with the closest real words.
+
 - Arrow keys move through the suggestions while you type a word; Space or Tab takes the highlighted one.
 - Control-Z right after an autocorrect puts back what you typed, keeping the space. While typing a word, it keeps the word as typed.
 - Better next-word prediction: the last two words count ("I want" → to), sentences get suggested first words after a full stop, the phrases you type are learned, and English leans on everyday speech (subtitles) more than on encyclopedia text.

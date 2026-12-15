@@ -18,7 +18,9 @@ public struct ViralmarkSettings: Codable, Equatable, Sendable {
     /// Learn the words you type (kept on this Mac only).
     public var learnWords = true
     /// How many suggestions the bar shows.
-    public var suggestionCount = 3
+    public var suggestionCount = 4
+    /// 2 from version 0.1.1, when the bar went from 3 suggestions to 4.
+    public var version = 2
 
     public init() {}
 
@@ -31,7 +33,10 @@ public struct ViralmarkSettings: Codable, Equatable, Sendable {
         autocorrectTamil = (try? c.decode(Bool.self, forKey: .autocorrectTamil)) ?? d.autocorrectTamil
         predictNextWord = (try? c.decode(Bool.self, forKey: .predictNextWord)) ?? d.predictNextWord
         learnWords = (try? c.decode(Bool.self, forKey: .learnWords)) ?? d.learnWords
-        suggestionCount = min(5, max(1, (try? c.decode(Int.self, forKey: .suggestionCount)) ?? d.suggestionCount))
+        // Settings saved before version 2 had 3 suggestions as the default; they now get 4.
+        let savedVersion = (try? c.decode(Int.self, forKey: .version)) ?? 1
+        let savedCount = (try? c.decode(Int.self, forKey: .suggestionCount)) ?? d.suggestionCount
+        suggestionCount = min(5, max(1, savedVersion < 2 ? max(savedCount, d.suggestionCount) : savedCount))
     }
 
     public func autocorrect(for language: Language) -> Bool {

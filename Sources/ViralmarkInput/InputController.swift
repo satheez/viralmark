@@ -14,10 +14,14 @@ import ViralmarkCore
 ///   Space        type the highlighted suggestion and a space
 ///   Tab          take the highlighted suggestion (or the grey inline word)
 ///   ← → ↑ ↓      while typing a word, move the highlight to another suggestion
-///   Control-1…5  take that suggestion from the bar
+///   Control-1…5 or Option-1…5  take that suggestion from the bar (the bar shows the numbers)
 ///   Esc          hide suggestions and keep exactly what you typed
-///   Control-Z    right after an autocorrect, put back what you typed (while typing: keep it as typed)
+///   Control-Z    right after a word was changed (an autocorrect, or English letters made into
+///                Tamil), put back the letters you typed; while typing: keep them as typed
 ///   Backspace    right after an autocorrect, put back what you typed
+///
+/// In Tamil the text shows the English letters while you type; the Tamil word replaces them
+/// when you press Space or Tab or pick one from the bar.
 @objc(ViralmarkInputController)
 final class ViralmarkInputController: IMKInputController {
     private var language: Language = .english
@@ -48,8 +52,11 @@ final class ViralmarkInputController: IMKInputController {
     private var showingPredictions = false
 
     private struct Correction {
-        /// What the user saw before the fix (letters for English, the Tamil shown for Tamil).
+        /// The letters that were typed: what Control-Z puts back.
         let typed: String
+        /// What Backspace puts back, if the word was autocorrected: the letters for English, the
+        /// plain Tamil spelling of the letters for Tamil. Nil when nothing was corrected.
+        let uncorrected: String?
         let word: String
         /// The space after it, if Space typed it.
         let suffix: String
@@ -150,9 +157,10 @@ final class ViralmarkInputController: IMKInputController {
         let sentenceEndBefore = afterSentenceEnd
         afterSentenceEnd = false
 
-        // Control-1…5 picks from the bar.
-        if mods == .control, let chars = event.charactersIgnoringModifiers, let n = Int(chars),
-           (1...5).contains(n), n <= suggestions.count {
+        // Control-1…5 or Option-1…5 picks from the bar (Control-number can be taken by macOS
+        // for switching desktops). The physical number keys, whatever the keyboard layout.
+        if mods == .control || mods == .option, !suggestions.isEmpty,
+           let n = Self.numberKeys[key], n <= suggestions.count {
             pick(n - 1, client)
             return true
         }
@@ -203,10 +211,14 @@ final class ViralmarkInputController: IMKInputController {
                 pick(highlighted, client)
                 return true
             }
-            if settings.style == .inline, !typed.isEmpty, !keepAsTyped,
-               let full = predictor.inlineCompletion(for: typed, after: previousWord, earlier: earlierWord) {
-                takeWord(full, client)
-                return true
+            if settings.style == .inline, !typed.isEmpty, !keepAsTyped {
+                let full = language == .tamil
+                    ? predictor.commitText(for: typed, after: previousWord, earlier: earlierWord)
+                    : predictor.inlineCompletion(for: typed, after: previousWord, earlier: earlierWord)
+                if let full {
+                    takeWord(full, client)
+                    return true
+                }
             }
             if !typed.isEmpty || showingPredictions, !suggestions.isEmpty {
                 pick(highlighted, client)
@@ -232,7 +244,8 @@ final class ViralmarkInputController: IMKInputController {
                 refreshSuggestions(client)
                 return true
             }
-            if justCorrected, let c = lastCorrection, undo(c, keepSpace: false, justCorrected: true, client) {
+            if justCorrected, let c = lastCorrection, c.uncorrected != nil,
+               undo(c, keepSpace: false, justCorrected: true, client) {
                 return true
             }
             hidePredictions()
@@ -300,6 +313,11 @@ final class ViralmarkInputController: IMKInputController {
         return false
     }
 
+    /// The number keys 1–5 on the main row, by key code.
+    private static let numberKeys: [Int: Int] = [
+        kVK_ANSI_1: 1, kVK_ANSI_2: 2, kVK_ANSI_3: 3, kVK_ANSI_4: 4, kVK_ANSI_5: 5,
+    ]
+
     private func isWordCharacter(_ ch: Character) -> Bool {
         guard ch.isASCII else { return false }
         if ch.isLetter { return true }
@@ -314,19 +332,21 @@ final class ViralmarkInputController: IMKInputController {
     private func finishWord(_ client: IMKTextInput, then suffix: String?) {
         let word: String
         if keepAsTyped {
-            word = language == .english ? typed : predictor.composingText(for: typed)
+            word = typed
         } else if settings.style == .bar || choseWithArrows, !suggestions.isEmpty, highlighted < suggestions.count {
             word = suggestions[highlighted].text
         } else {
             word = predictor.commitText(for: typed, after: previousWord, earlier: earlierWord)
         }
-        // What the user saw before Space: the letters (English) or the Tamil shown in the text.
-        let shown = language == .english ? typed : predictor.composingText(for: typed)
+        // The word as it would be without autocorrect: the letters for English, their plain Tamil
+        // spelling for Tamil.
+        let plain = language == .english ? typed : predictor.composingText(for: typed)
         let space = suffix ?? ""
         insert(word + space, client)
-        if word != shown, !keepAsTyped, !choseWithArrows {
+        if word != typed {
             let caret = client.selectedRange()
-            lastCorrection = Correction(typed: shown, word: word, suffix: space,
+            let corrected = word != plain && !keepAsTyped && !choseWithArrows
+            lastCorrection = Correction(typed: typed, uncorrected: corrected ? plain : nil, word: word, suffix: space,
                                         caretAfter: caret.location == NSNotFound ? nil : caret.location)
             correctionIsLatest = true
         } else {
@@ -350,9 +370,18 @@ final class ViralmarkInputController: IMKInputController {
     }
 
     private func takeWord(_ word: String, _ client: IMKTextInput) {
+        let letters = typed
         hidePredictionsMarkedText(client)
         insert(word + " ", client)
-        lastCorrection = nil
+        if !letters.isEmpty, word != letters {
+            // Control-Z right after puts back the letters that were typed.
+            let caret = client.selectedRange()
+            lastCorrection = Correction(typed: letters, uncorrected: nil, word: word, suffix: " ",
+                                        caretAfter: caret.location == NSNotFound ? nil : caret.location)
+            correctionIsLatest = true
+        } else {
+            lastCorrection = nil
+        }
         learn(word)
         typed = ""
         keepAsTyped = false
@@ -389,12 +418,18 @@ final class ViralmarkInputController: IMKInputController {
         let range = NSRange(location: selection.location - length, length: length)
         // Only replace the text if it is still the corrected word (apps that can't say are trusted).
         if let current = client.attributedSubstring(from: range)?.string, current != inserted { return false }
-        client.insertText(c.typed + (keepSpace ? c.suffix : ""), replacementRange: range)
+        // Control-Z puts back the letters typed, with the space; Backspace puts back the
+        // uncorrected word without it, the way phone keyboards do.
+        let restored = keepSpace ? c.typed : (c.uncorrected ?? c.typed)
+        client.insertText(restored + (keepSpace ? c.suffix : ""), replacementRange: range)
         lastCorrection = nil
-        // Remember the word so it isn't corrected next time, and use it as the context.
-        predictor.learn(c.typed, after: nil)
-        engines.didLearn(language)
-        if previousWord == c.word { previousWord = c.typed }
+        // Remember the word so it isn't corrected next time, and use it as the context. (English
+        // letters in Tamil mode are not added to the Tamil words.)
+        if language == .english || restored != c.typed {
+            predictor.learn(restored, after: nil)
+            engines.didLearn(language)
+        }
+        if previousWord == c.word { previousWord = restored }
         hideSuggestions()
         if keepSpace, settings.predictNextWord { showPredictions(client) }
         return true
@@ -423,13 +458,21 @@ final class ViralmarkInputController: IMKInputController {
                                  replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             return
         }
-        let shown = predictor.composingText(for: typed)
+        // The letters as typed, in both languages. In Tamil the Tamil word replaces them on
+        // Space, Tab or a pick from the bar.
+        let shown = typed
         let text = NSMutableAttributedString(string: shown, attributes: markAttributes(length: (shown as NSString).length))
-        if settings.style == .inline, !keepAsTyped, !choseWithArrows,
-           let full = predictor.inlineCompletion(for: typed, after: previousWord, earlier: earlierWord),
-           full.count > shown.count {
-            let rest = String(full.dropFirst(shown.count))
-            text.append(NSAttributedString(string: rest, attributes: [.foregroundColor: NSColor.placeholderTextColor]))
+        let grey: [NSAttributedString.Key: Any] = [.foregroundColor: NSColor.placeholderTextColor]
+        if settings.style == .inline, !keepAsTyped, !choseWithArrows {
+            if language == .english,
+               let full = predictor.inlineCompletion(for: typed, after: previousWord, earlier: earlierWord),
+               full.count > shown.count {
+                text.append(NSAttributedString(string: String(full.dropFirst(shown.count)), attributes: grey))
+            } else if language == .tamil {
+                // The Tamil word Space will type, after the letters.
+                let tamil = predictor.commitText(for: typed, after: previousWord, earlier: earlierWord)
+                text.append(NSAttributedString(string: " " + tamil, attributes: grey))
+            }
         }
         let caret = (shown as NSString).length
         client.setMarkedText(text, selectionRange: NSRange(location: caret, length: 0),

@@ -83,6 +83,20 @@ final class TamilPredictorTests: XCTestCase {
         XCTAssertEqual(p.commitText(for: "vanakam", after: nil), "வணக்கம்")
     }
 
+    func testLastSuggestionIsWhatWasTyped() {
+        let en = TestData.predictor(.english)
+        let s = en.suggestions(for: "teh", after: nil, limit: 4)
+        XCTAssertEqual(s.first?.text, "the")
+        XCTAssertEqual(s.last, Suggestion("teh", .typed))
+        XCTAssertEqual(en.suggestions(for: "the", after: nil, limit: 4).filter { $0.text == "the" }.count, 1)
+
+        let ta = TestData.predictor(.tamil)
+        let t = ta.suggestions(for: "vanakkam", after: nil, limit: 4)
+        XCTAssertEqual(t.first?.text, "வணக்கம்")
+        XCTAssertEqual(t.last, Suggestion("vanakkam", .typed))
+        XCTAssertEqual(ta.commitText(for: "vanakkam", after: nil), "வணக்கம்")
+    }
+
     func testUnknownWordKeepsItsTransliteration() {
         let p = TestData.predictor(.tamil)
         let s = p.suggestions(for: "zqzq", after: nil, limit: 3)

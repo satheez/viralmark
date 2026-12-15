@@ -74,24 +74,34 @@ public final class Predictor {
         }
     }
 
-    /// Suggestions while a word is being typed. The first is what Space types.
+    /// Suggestions while a word is being typed. The first is what Space types, and the last is
+    /// always exactly what was typed (the English letters, also in Tamil), so it can be kept
+    /// even when it is not a word.
     public func suggestions(for typed: String, after previous: String?, earlier: String? = nil,
-                            limit: Int = 3) -> [Suggestion] {
+                            limit: Int = 4) -> [Suggestion] {
         guard !typed.isEmpty else { return predictions(after: previous, earlier: earlier, limit: limit) }
-        let context = Context(previous: previous, earlier: earlier)
-        var list: [Suggestion]
-        switch language {
-        case .english: list = englishSuggestions(typed, context)
-        case .tamil: list = tamilSuggestions(typed, context)
-        }
-        var seen = Set<String>()
-        list = list.filter { seen.insert($0.text).inserted }
-        return Array(list.prefix(max(limit, 1)))
+        let list = candidates(for: typed, Context(previous: previous, earlier: earlier), limit: limit)
+        guard limit > 1 else { return Array(list.prefix(1)) }
+        // English already lists the word as typed when it is the best choice.
+        if list.first?.text == typed { return Array(list.prefix(limit)) }
+        return Array(list.filter { $0.text != typed }.prefix(limit - 1)) + [Suggestion(typed, .typed)]
     }
 
     /// The text Space types for this word.
     public func commitText(for typed: String, after previous: String?, earlier: String? = nil) -> String {
-        suggestions(for: typed, after: previous, earlier: earlier, limit: 1).first?.text ?? typed
+        candidates(for: typed, Context(previous: previous, earlier: earlier), limit: 1).first?.text ?? typed
+    }
+
+    /// The ranked choices for a word, best first, without repeats.
+    private func candidates(for typed: String, _ context: Context, limit: Int) -> [Suggestion] {
+        guard !typed.isEmpty else { return [] }
+        var list: [Suggestion]
+        switch language {
+        case .english: list = englishSuggestions(typed, context, want: limit)
+        case .tamil: list = tamilSuggestions(typed, context)
+        }
+        var seen = Set<String>()
+        return list.filter { seen.insert($0.text).inserted }
     }
 
     /// For the grey inline style: a longer word that the current word is likely the start of,
@@ -226,7 +236,7 @@ public final class Predictor {
 
     // MARK: English
 
-    private func englishSuggestions(_ typed: String, _ context: Context) -> [Suggestion] {
+    private func englishSuggestions(_ typed: String, _ context: Context, want: Int) -> [Suggestion] {
         let key = words.key(for: typed)
         var result: [Suggestion] = []
         var first: Suggestion
@@ -250,8 +260,22 @@ public final class Predictor {
         result.append(first)
         if first.text != typed { result.append(Suggestion(typed, .typed)) }
         let excluding: Set<String> = [key, words.key(for: first.text)]
-        result += completions(underKey: key, after: context, excluding: excluding, limit: 4).map {
+        result += completions(underKey: key, after: context, excluding: excluding, limit: max(4, want)).map {
             Suggestion(EnglishTyping.matchCase(of: typed, $0.text), .completion)
+        }
+        // Too few (a long or unusual word): add the closest real words, so the bar stays full.
+        if result.count < want + 1, typed.count >= 2 {
+            let shown = Set(result.map { words.key(for: $0.text) })
+            let near = words.search(near: key, maxCost: typed.count <= 4 ? 1.0 : 2.0, costs: EnglishTyping.costs)
+                .filter { !personal.isBlocked(words.words[$0.index]) && !shown.contains(words.key(for: words.words[$0.index])) }
+                .sorted { a, b in
+                    let sa = a.cost - 0.15 * log10(Double(words.counts[a.index]) + 1)
+                    let sb = b.cost - 0.15 * log10(Double(words.counts[b.index]) + 1)
+                    return sa != sb ? sa < sb : a.index < b.index
+                }
+            result += near.prefix(want + 1 - result.count).map {
+                Suggestion(EnglishTyping.matchCase(of: typed, words.words[$0.index]), .correction)
+            }
         }
         return result
     }
