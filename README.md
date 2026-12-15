@@ -49,6 +49,7 @@ If the Viralmark entries don't appear in the keyboard menu, log out and back in 
 | Key | What it does |
 | --- | --- |
 | Space | Types the highlighted suggestion (with autocorrect) and a space |
+| Return | While typing a word, takes the highlighted suggestion without sending or adding a new line. Press Return again for that |
 | Tab | Takes the highlighted suggestion, or the grey word in the inline style |
 | ← → ↑ ↓ | While typing a word, moves the highlight to another suggestion (Space or Tab then takes it) |
 | Control-1 to Control-5, or Option-1 to Option-5 | Takes that suggestion from the bar (each one shows its number) |

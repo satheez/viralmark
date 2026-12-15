@@ -4,6 +4,8 @@ All notable changes to Viralmark. Versions follow [semantic versioning](https://
 
 ## Unreleased
 
+- Return while typing a word only takes the highlighted suggestion: it no longer also sends the message or adds a new line. Press Return again for that.
+
 - Viralmark learns from what you pick: the suggestion you chose for some letters (or the letters as typed) comes first the next time you type them. Undoing a change teaches it too.
 - A Dashboard page: words typed per day in English and Tamil, letters saved, suggestions used, autocorrects and how many you kept, your most used words and your learned choices. Only counts are kept, on your Mac.
 - Updating no longer takes Viralmark out of the keyboard menu, so you don't have to add the languages again after each update, and the Set Up page shows the new version straight away.

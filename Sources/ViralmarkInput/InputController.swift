@@ -12,6 +12,8 @@ import ViralmarkCore
 ///
 /// Keys:
 ///   Space        type the highlighted suggestion and a space
+///   Return       while typing a word, type the highlighted suggestion only (no new line, nothing
+///                sent); press Return again for the app
 ///   Tab          take the highlighted suggestion (or the grey inline word)
 ///   ← → ↑ ↓      while typing a word, move the highlight to another suggestion
 ///   Control-1…5 or Option-1…5  take that suggestion from the bar (the bar shows the numbers)
@@ -201,7 +203,16 @@ final class ViralmarkInputController: IMKInputController {
             return true
 
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            if !typed.isEmpty { finishWord(client, then: nil) }
+            if !typed.isEmpty {
+                // While a word is being typed, Return only takes the highlighted suggestion: it
+                // does not also send the message or add a new line. Press it again for that.
+                // Shift-Return (and other modified Returns) finish the word and go to the app.
+                finishWord(client, then: nil)
+                hideSuggestions()
+                if mods.isEmpty { return true }
+                startSentence()
+                return false
+            }
             hideSuggestions()
             startSentence()
             return false // the app adds the new line
