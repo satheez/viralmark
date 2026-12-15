@@ -127,17 +127,18 @@ enum Installer {
         if on { TISEnableInputSource(source) } else { TISDisableInputSource(source) }
     }
 
-    /// The input modes in the keyboard menu, from the list System Settings keeps
-    /// (com.apple.HIToolbox AppleEnabledInputSources), or nil if it can't be read.
+    /// The input sources in the keyboard menu: what TIS lists when asked for enabled sources only.
+    /// (The kTISPropertyInputSourceIsEnabled property of a source can disagree with the menu on
+    /// macOS 26, and the com.apple.HIToolbox preferences file is not kept up to date, so neither
+    /// is used.)
     static func enabledModeIDs() -> Set<String>? {
-        let domain = "com.apple.HIToolbox" as CFString
-        CFPreferencesAppSynchronize(domain)
-        guard let list = CFPreferencesCopyAppValue("AppleEnabledInputSources" as CFString, domain) as? [[String: Any]] else {
+        guard let list = TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource] else {
             return nil
         }
         var ids = Set<String>()
-        for item in list {
-            if let mode = item["Input Mode"] as? String { ids.insert(mode) }
+        for source in list {
+            guard let raw = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { continue }
+            ids.insert(Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String)
         }
         return ids
     }
