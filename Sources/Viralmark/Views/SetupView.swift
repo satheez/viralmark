@@ -101,8 +101,11 @@ struct SetupView: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                 GridRow { Key("Space"); Text("Types the highlighted suggestion (with autocorrect) and a space") }
                 GridRow { Key("Tab"); Text("Takes the highlighted suggestion, or the grey word in the inline style") }
-                GridRow { Key("⌃1 … ⌃5"); Text("Takes that suggestion from the bar") }
+                GridRow { Key("Return"); Text("While typing a word, takes the highlighted suggestion only; press again to send or add a line") }
+                GridRow { Key("← → ↑ ↓"); Text("While typing a word, moves the highlight to another suggestion") }
+                GridRow { Key("⌃1 … ⌃5 or ⌥1 … ⌥5"); Text("Takes that suggestion from the bar (each one shows its number)") }
                 GridRow { Key("Esc"); Text("Hides suggestions and keeps exactly what you typed") }
+                GridRow { Key("⌃Z"); Text("Right after an autocorrect, puts back what you typed; while typing, keeps it as typed") }
                 GridRow { Key("⌫"); Text("Right after an autocorrect, puts back what you typed") }
             }
         }

@@ -21,7 +21,7 @@ struct SettingsView: View {
                     .labelsHidden()
                     Text(model.settings.style == .bar
                          ? "A small bar under your text shows a few words, like a phone keyboard. Space types the "
-                           + "highlighted one; Tab or ⌃1…⌃5 take any of them."
+                           + "highlighted one; Tab, ⌃1…⌃5 or ⌥1…⌥5 take any of them. The last one is always exactly what you typed."
                          : "The rest of the likely word appears in grey right where you type. Tab accepts it; keep "
                            + "typing to ignore it. Some apps show it underlined instead of grey.")
                         .font(.callout)

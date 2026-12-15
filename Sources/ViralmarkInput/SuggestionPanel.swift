@@ -91,19 +91,32 @@ final class SuggestionPanel: NSPanel {
         let button = SuggestionButton(title: title, target: self, action: #selector(clicked(_:)))
         button.tag = index
         button.isBordered = false
-        button.font = isHighlighted ? .systemFont(ofSize: 14, weight: .semibold) : .systemFont(ofSize: 14)
-        button.contentTintColor = isHighlighted ? .controlAccentColor : .labelColor
+        let font: NSFont = isHighlighted ? .systemFont(ofSize: 14, weight: .semibold) : .systemFont(ofSize: 14)
+        button.font = font
+        // The word, then a small number: Control- or Option- with that number picks it.
+        let text = NSMutableAttributedString(string: title, attributes: [
+            .font: font,
+            .foregroundColor: isHighlighted ? NSColor.controlAccentColor : NSColor.labelColor,
+        ])
+        if index < 5 {
+            text.append(NSAttributedString(string: " \(index + 1)", attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
+                .foregroundColor: NSColor.tertiaryLabelColor,
+                .baselineOffset: 1,
+            ]))
+        }
+        button.attributedTitle = text
         button.translatesAutoresizingMaskIntoConstraints = false
         button.heightAnchor.constraint(equalToConstant: 24).isActive = true
         button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        button.toolTip = tooltip(for: s)
+        button.toolTip = index < 5 ? "\(tooltip(for: s)) (Control-\(index + 1) or Option-\(index + 1))" : tooltip(for: s)
         return button
     }
 
     private func tooltip(for s: Suggestion) -> String {
         switch s.kind {
         case .correction: return "Corrected spelling"
-        case .typed: return "As typed"
+        case .typed: return "Exactly as typed"
         case .completion: return "Finish the word"
         case .prediction: return "Next word"
         case .transliteration: return "Tamil letters for what you typed"

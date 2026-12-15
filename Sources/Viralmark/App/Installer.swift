@@ -39,8 +39,11 @@ enum Installer {
         return url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
     }
 
+    /// Read from Info.plist each time: Bundle(url:) keeps the first copy it read, so after an
+    /// update it would still report the old version.
     static func version(of bundle: URL) -> String? {
-        Bundle(url: bundle)?.infoDictionary?["CFBundleShortVersionString"] as? String
+        let plist = bundle.appendingPathComponent("Contents/Info.plist")
+        return NSDictionary(contentsOf: plist)?["CFBundleShortVersionString"] as? String
     }
 
     static func status() -> Status {
@@ -49,8 +52,13 @@ enum Installer {
         s.isInstalled = FileManager.default.fileExists(atPath: installed.path)
         s.installedVersion = s.isInstalled ? version(of: installed) : nil
         s.bundledVersion = bundledInputMethod.flatMap(version(of:))
+        // macOS 26 can report a mode as on after TISEnableInputSource when it never reached the
+        // keyboard menu. The keyboard menu's own list is the truth, so read that when it exists.
+        let menu = enabledModeIDs()
         for language in Language.allCases {
-            if let source = source(for: language), isEnabled(source) {
+            if let menu {
+                if menu.contains(ViralmarkPaths.modeID(language)) { s.enabled.insert(language) }
+            } else if let source = source(for: language), isEnabled(source) {
                 s.enabled.insert(language)
             }
         }
@@ -64,22 +72,38 @@ enum Installer {
         let fm = FileManager.default
         try fm.createDirectory(at: ViralmarkPaths.inputMethods, withIntermediateDirectories: true)
         let target = ViralmarkPaths.installedInputMethod
+        // Which languages are in the keyboard menu now, to keep them there after an update.
+        let menu = enabledModeIDs() ?? []
+        let wasEnabled = Set(Language.allCases.filter { menu.contains(ViralmarkPaths.modeID($0)) })
         stopRunningInputMethod()
-        if fm.fileExists(atPath: target.path) {
-            try fm.removeItem(at: target)
-        }
-        try fm.copyItem(at: bundled, to: target)
+
+        // Copy next to the old one, then swap the two in one step. If the old one were deleted
+        // first, macOS would notice it gone and take Viralmark out of the keyboard menu, and the
+        // languages would have to be added again after every update.
+        let staging = ViralmarkPaths.support.appendingPathComponent("Updating", isDirectory: true)
+        try? fm.removeItem(at: staging)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        let staged = staging.appendingPathComponent(ViralmarkPaths.inputMethodBundleName)
+        try fm.copyItem(at: bundled, to: staged)
         // The copy inherits the download's quarantine flag from this app. The user already chose
         // to open Viralmark, so the input method inside it is cleared too.
-        removeQuarantine(target)
+        removeQuarantine(staged)
+        if fm.fileExists(atPath: target.path) {
+            _ = try fm.replaceItemAt(target, withItemAt: staged, backupItemName: nil, options: [])
+        } else {
+            try fm.moveItem(at: staged, to: target)
+        }
+        try? fm.removeItem(at: staging)
 
         let status = TISRegisterInputSource(target as CFURL)
         if status != noErr { NSLog("Viralmark: TISRegisterInputSource returned \(status)") }
         var found = false
         for language in Language.allCases {
-            if let source = source(for: language) {
+            guard let source = source(for: language) else { continue }
+            found = true
+            // A first install turns both languages on; an update keeps the user's choice.
+            if wasEnabled.isEmpty || wasEnabled.contains(language) {
                 TISEnableInputSource(source)
-                found = true
             }
         }
         if !found { throw Failure.notRegistered }
@@ -101,6 +125,22 @@ enum Installer {
     static func setEnabled(_ language: Language, _ on: Bool) {
         guard let source = source(for: language) else { return }
         if on { TISEnableInputSource(source) } else { TISDisableInputSource(source) }
+    }
+
+    /// The input sources in the keyboard menu: what TIS lists when asked for enabled sources only.
+    /// (The kTISPropertyInputSourceIsEnabled property of a source can disagree with the menu on
+    /// macOS 26, and the com.apple.HIToolbox preferences file is not kept up to date, so neither
+    /// is used.)
+    static func enabledModeIDs() -> Set<String>? {
+        guard let list = TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource] else {
+            return nil
+        }
+        var ids = Set<String>()
+        for source in list {
+            guard let raw = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { continue }
+            ids.insert(Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String)
+        }
+        return ids
     }
 
     static func select(_ language: Language) {

@@ -4,11 +4,12 @@ import Observation
 import ViralmarkCore
 
 enum AppSection: String, CaseIterable, Hashable {
-    case setup, settings, tryIt, about
+    case setup, dashboard, settings, tryIt, about
 
     var title: String {
         switch self {
         case .setup: return "Set Up"
+        case .dashboard: return "Dashboard"
         case .settings: return "Settings"
         case .tryIt: return "Try It"
         case .about: return "About"
@@ -18,6 +19,7 @@ enum AppSection: String, CaseIterable, Hashable {
     var symbol: String {
         switch self {
         case .setup: return "keyboard"
+        case .dashboard: return "chart.bar.xaxis"
         case .settings: return "slider.horizontal.3"
         case .tryIt: return "character.cursor.ibeam"
         case .about: return "info.circle"
@@ -54,6 +56,11 @@ final class AppModel {
 
     private init() {
         refresh()
+        // Languages can be added or removed in System Settings while Viralmark is open.
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                               object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AppModel.shared.refresh() }
+        }
     }
 
     func refresh() {
@@ -94,6 +101,22 @@ final class AppModel {
     func setEnabled(_ language: Language, _ on: Bool) {
         Installer.setEnabled(language, on)
         refresh()
+        if on, !status.enabled.contains(language) {
+            notice = Notice(text: "macOS didn't add \(Self.name(language)) to the keyboard menu. In Keyboard settings, "
+                            + "press Edit next to Input Sources, then + and add \(Self.name(language)).", isError: true)
+        }
+    }
+
+    /// Switches the keyboard to one of Viralmark's languages, adding it to the keyboard menu first
+    /// if needed.
+    func switchTo(_ language: Language) {
+        refresh()
+        if !status.enabled.contains(language) { setEnabled(language, true) }
+        Installer.select(language)
+    }
+
+    static func name(_ language: Language) -> String {
+        language == .english ? "Viralmark English" : "Viralmark தமிழ்"
     }
 
     /// Forgets everything learned for one language.

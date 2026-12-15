@@ -1,15 +1,15 @@
 name: Next-word data
 
-# Counts which word usually follows which, from Wikipedia and OpenSubtitles, and pushes
-# Resources/Data/<lang>/pairs.tsv to the branch "next-word-data" (also uploaded as an
-# artifact). Run it by hand, check the files, then merge the branch.
+# Counts which word usually follows which (and which follows two words), from Wikipedia and
+# OpenSubtitles, and pushes Resources/Data/<lang>/pairs.tsv and triples.tsv to the branch
+# "next-word-data" (also uploaded as an artifact). Run it by hand, check the files, then merge the branch.
 
 on:
   workflow_dispatch:
     inputs:
       english_lines:
         description: "Lines of English subtitles to read"
-        default: "4000000"
+        default: "6000000"
 
 permissions:
   contents: write
@@ -24,47 +24,69 @@ jobs:
         with:
           python-version: "3.12"
 
+      - run: pip install numpy
+
       - name: Tamil text (Wikipedia + subtitles)
         run: |
           mkdir -p corpus
           curl -fsSL -o tawiki.xml.bz2 https://dumps.wikimedia.org/tawiki/latest/tawiki-latest-pages-articles.xml.bz2
-          python3 scripts/wiki-text.py tawiki.xml.bz2 > corpus/ta.txt
-          curl -fsSL https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ta.txt.gz | gunzip >> corpus/ta.txt || true
-          wc -l corpus/ta.txt
+          python3 scripts/wiki-text.py tawiki.xml.bz2 > corpus/ta-wiki.txt
+          (curl -fsSL https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ta.txt.gz | gunzip > corpus/ta-subs.txt) || true
+          wc -l corpus/ta-*.txt
 
       - name: Tamil pairs
-        run: python3 scripts/build-pairs.py --lang ta --out pairs-ta.tsv corpus/ta.txt
+        # Subtitles are how people talk, so they count three times as much as encyclopedia text.
+        run: |
+          python3 scripts/build-pairs.py --lang ta --out-dir out/ta --per-word 6 --max-pair-contexts 80000 \
+            --source corpus/ta-wiki.txt:1 --source corpus/ta-subs.txt:3
 
       - name: English text (Simple English Wikipedia + subtitles)
         env:
           LINES: ${{ github.event.inputs.english_lines }}
         run: |
           curl -fsSL -o simplewiki.xml.bz2 https://dumps.wikimedia.org/simplewiki/latest/simplewiki-latest-pages-articles.xml.bz2
-          python3 scripts/wiki-text.py simplewiki.xml.bz2 > corpus/en.txt
-          (curl -fsSL https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/en.txt.gz | gunzip | head -n "$LINES") >> corpus/en.txt || true
-          wc -l corpus/en.txt
+          python3 scripts/wiki-text.py simplewiki.xml.bz2 > corpus/en-wiki.txt
+          (curl -fsSL https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/en.txt.gz | gunzip | head -n "$LINES" > corpus/en-subs.txt) || true
+          wc -l corpus/en-*.txt
 
       - name: English pairs
-        run: python3 scripts/build-pairs.py --lang en --out pairs-en.tsv corpus/en.txt
+        run: |
+          python3 scripts/build-pairs.py --lang en --out-dir out/en \
+            --source corpus/en-wiki.txt:1 --source corpus/en-subs.txt:2
 
       - name: Summary
         run: |
-          wc -l pairs-*.tsv
-          echo "Most common after 'thank':"; grep -P '^thank\t' pairs-en.tsv | head -5
-          echo "Most common after நான்:"; grep -P '^நான்\t' pairs-ta.tsv | head -5
+          wc -l out/*/*.tsv
+          ls -la out/*/
+          for w in thank how; do echo "After $w:"; grep -P "^$w\t" out/en/pairs.tsv | head -6; done
+          echo "After 'I want':"; grep -P '^I want\t' out/en/triples.tsv | head -5
+          python3 - <<'PY'
+          for path, keys in [("out/ta/pairs.tsv", ["நான்", "<s>", "நன்றி"]), ("out/en/pairs.tsv", ["<s>"])]:
+              rows = [l.rstrip("\n").split("\t") for l in open(path, encoding="utf-8")]
+              for k in keys:
+                  print(path, k, [(r[1], r[2]) for r in rows if r[0] == k][:8])
+          PY
 
       - uses: actions/upload-artifact@v4
         with:
           name: next-word-pairs
-          path: pairs-*.tsv
+          path: out/
 
-      - name: Push to the next-word-data branch
+      - name: Push the data
+        # From main, the data goes to its own branch "next-word-data" to merge by pull request.
+        # From any other branch, it is added to that branch (a new branch made from it would carry
+        # its workflow changes, which this token may not push).
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
-          cp pairs-en.tsv Resources/Data/en/pairs.tsv
-          cp pairs-ta.tsv Resources/Data/ta/pairs.tsv
+          cp out/en/*.tsv Resources/Data/en/
+          cp out/ta/*.tsv Resources/Data/ta/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b next-word-data
-          git add Resources/Data/en/pairs.tsv Resources/Data/ta/pairs.tsv
+          git add Resources/Data/en/pairs.tsv Resources/Data/en/triples.tsv Resources/Data/ta/pairs.tsv Resources/Data/ta/triples.tsv
           git commit -m "Next-word data from Wikipedia and OpenSubtitles"
-          git push --force origin next-word-data
+          if [ "$BRANCH" = "main" ]; then
+            git push --force origin HEAD:refs/heads/next-word-data
+          else
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
