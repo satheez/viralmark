@@ -212,7 +212,7 @@ final class ViralmarkInputController: IMKInputController {
                 return true
             }
             if settings.style == .inline, !typed.isEmpty, !keepAsTyped {
-                let full = language == .tamil
+                let full: String? = language == .tamil
                     ? predictor.commitText(for: typed, after: previousWord, earlier: earlierWord)
                     : predictor.inlineCompletion(for: typed, after: previousWord, earlier: earlierWord)
                 if let full {
